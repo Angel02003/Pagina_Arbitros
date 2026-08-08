@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  ARBITRO
+  MESA
+  DIRECTOR
+}
+
+enum TipoPublicacion {
+  NOTICIA
+  PUBLICACION
+}
+
+enum EstadoPartido {
+  PENDIENTE
+  DESIGNADO
+  FINALIZADO
+  CANCELADO
+}
+
+enum TipoDesignacion {
+  ARBITRO
+  MESA
+}
+
+model Usuario {
+  id             Int      @id @default(autoincrement())
+  nombre         String
+  correo         String   @unique
+  contrasenaHash String
+  rol            Rol
+  activo         Boolean  @default(true)
+  creadoEn       DateTime @default(now())
+  actualizadoEn  DateTime @updatedAt
+
+  // Solo el DIRECTOR podrá crear publicaciones.
+  publicaciones Publicacion[]
+
+  // Partidos asignados al árbitro o integrante de mesa.
+  designaciones Designacion[]
+}
+
+model Publicacion {
+  id            Int             @id @default(autoincrement())
+  titulo        String
+  contenido     String
+  imagenUrl     String?
+  tipo          TipoPublicacion
+  publicada     Boolean         @default(false)
+  autorId       Int
+  creadoEn      DateTime        @default(now())
+  actualizadoEn DateTime        @updatedAt
+
+  autor Usuario @relation(fields: [autorId], references: [id])
+}
+
+model Campeonato {
+  id          Int     @id @default(autoincrement())
+  nombre      String
+  descripcion String?
+
+  // Valor que se paga por cada partido según el rol.
+  montoArbitro Int
+  montoMesa    Int
+
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  partidos Partido[]
+}
+
+model Partido {
+  id            Int           @id @default(autoincrement())
+  equipoLocal   String
+  equipoVisita  String
+  categoria     String        @default("Sin categoría")
+  fecha         DateTime
+  hora          String
+  lugar         String?
+  estado        EstadoPartido @default(PENDIENTE)
+  campeonatoId  Int
+  creadoEn      DateTime      @default(now())
+  actualizadoEn DateTime      @updatedAt
+
+  campeonato    Campeonato    @relation(fields: [campeonatoId], references: [id])
+  designaciones Designacion[]
+}
+
+model Designacion {
+  id        Int             @id @default(autoincrement())
+  partidoId Int
+  usuarioId Int
+  tipo      TipoDesignacion
+
+  // Guarda el valor del partido al momento de realizar la designación.
+  valorAplicado Int
+
+  observacion String?
+  designadoEn DateTime @default(now())
+
+  partido Partido @relation(fields: [partidoId], references: [id])
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  // Evita asignar dos veces al mismo usuario,
+  // en el mismo partido y con el mismo tipo.
+  @@unique([partidoId, usuarioId, tipo])
+}
