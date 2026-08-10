@@ -249,6 +249,7 @@ input:focus-visible,
     padding: 28px 22px;
   }
 }
+
 .barra-filtros {
   background: white;
   border: 1px solid #d5dde5;
@@ -403,6 +404,7 @@ input:focus-visible,
     width: 100%;
   }
 }
+
 .director-estructura {
   min-height: calc(100vh - 132px);
   display: grid;
@@ -615,6 +617,7 @@ input:focus-visible,
     flex-direction: column;
   }
 }
+
 .boton-estado {
   min-width: 110px;
   border: none;
@@ -644,36 +647,6 @@ input:focus-visible,
 
 .boton-estado:focus-visible {
   outline: 3px solid rgba(224, 122, 0, 0.35);
-  outline-offset: 2px;
-}
-.campo-contrasena {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-
-.campo-contrasena input {
-  flex: 1;
-  min-width: 0;
-}
-
-.boton-ver-contrasena {
-  min-width: 78px;
-  border: 1px solid #aebbc7;
-  border-radius: 7px;
-  padding: 0 14px;
-  background: #f4f7fa;
-  color: #0b3c5d;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.boton-ver-contrasena:hover {
-  background: #e4edf4;
-}
-
-.boton-ver-contrasena:focus-visible {
-  outline: 3px solid rgba(224, 122, 0, 0.3);
   outline-offset: 2px;
 }
 
@@ -734,6 +707,7 @@ input:focus-visible,
   color: #5b6570;
   border: 1px solid #c2c9d0;
 }
+
 .boton-finalizar {
   background: #2e7d32;
 }
@@ -777,6 +751,7 @@ input:focus-visible,
 .resumen-designacion:last-child {
   margin-bottom: 0;
 }
+
 /* =========================================================
    MÓDULO DE DESIGNACIONES
    ========================================================= */
@@ -913,6 +888,7 @@ input:focus-visible,
     grid-template-columns: 1fr;
   }
 }
+
 /* =========================================================
    MÓDULO DE PUBLICACIONES
    ========================================================= */
@@ -1002,6 +978,7 @@ input:focus-visible,
     grid-column: auto;
   }
 }
+
 .imagen-publicacion {
   width: 220px;
   height: 180px;
@@ -1009,6 +986,7 @@ input:focus-visible,
   border-radius: 10px;
   margin: 0;
 }
+
 .contenido-publicacion {
   min-width: 0;
 }
@@ -1038,4 +1016,127 @@ input:focus-visible,
     width: 100%;
     height: 220px;
   }
+}
+
+/* =========================================================
+   RECUPERACIÓN DE CONTRASEÑA
+   ========================================================= */
+
+.recuperar-contrasena-texto {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.recuperar-contrasena-texto a {
+  color: #0b3c5d;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.recuperar-contrasena-texto a:hover {
+  color: #e07a00;
+}
+
+.recuperar-contrasena-texto a:focus-visible {
+  outline: 3px solid #f6b866;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.volver-login-superior {
+  position: absolute;
+  top: 28px;
+  left: 36px;
+  color: white;
+  font-weight: bold;
+  text-decoration: none;
+  font-size: 20px;
+}
+
+.volver-login-superior:hover {
+  text-decoration: underline;
+}
+
+.volver-login-superior:focus-visible {
+  outline: 3px solid #f6b866;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.mensaje-exito {
+  background: #e7f6ec;
+  color: #166534;
+  border: 1px solid #9bd5aa;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+@media (max-width: 650px) {
+  .volver-login-superior {
+    top: 16px;
+    left: 18px;
+    font-size: 14px;
+  }
+}
+
+/* =========================================================
+   MOSTRAR / OCULTAR CONTRASEÑA CON ICONO
+   ========================================================= */
+
+.campo-contrasena {
+  position: relative;
+  width: 100%;
+}
+
+.login-formulario .campo-contrasena input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 55px;
+}
+
+.boton-ver-contrasena {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+
+  width: 32px;
+  height: 32px;
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+  margin: 0;
+
+  border: none;
+  border-radius: 6px;
+
+  background: transparent;
+  color: #0b3c5d;
+
+  cursor: pointer;
+}
+
+.boton-ver-contrasena:hover {
+  background: #edf3f7;
+  color: #e07a00;
+}
+
+.boton-ver-contrasena:focus-visible {
+  outline: 3px solid #f6b866;
+  outline-offset: 2px;
+}
+
+.icono-ojo {
+  display: block;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
 }

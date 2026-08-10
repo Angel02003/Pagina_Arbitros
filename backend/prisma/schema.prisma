@@ -40,11 +40,23 @@ model Usuario {
   creadoEn       DateTime @default(now())
   actualizadoEn  DateTime @updatedAt
 
-  // Solo el DIRECTOR podrá crear publicaciones.
   publicaciones Publicacion[]
-
-  // Partidos asignados al árbitro o integrante de mesa.
   designaciones Designacion[]
+
+  recuperacionesContrasena RecuperacionContrasena[]
+}
+
+model RecuperacionContrasena {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique
+  expiraEn  DateTime
+  usado     Boolean  @default(false)
+  creadoEn  DateTime @default(now())
+
+  usuarioId Int
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
 }
 
 model Publicacion {
@@ -66,7 +78,6 @@ model Campeonato {
   nombre      String
   descripcion String?
 
-  // Valor que se paga por cada partido según el rol.
   montoArbitro Int
   montoMesa    Int
 
@@ -100,7 +111,6 @@ model Designacion {
   usuarioId Int
   tipo      TipoDesignacion
 
-  // Guarda el valor del partido al momento de realizar la designación.
   valorAplicado Int
 
   observacion String?
@@ -109,7 +119,5 @@ model Designacion {
   partido Partido @relation(fields: [partidoId], references: [id])
   usuario Usuario @relation(fields: [usuarioId], references: [id])
 
-  // Evita asignar dos veces al mismo usuario,
-  // en el mismo partido y con el mismo tipo.
   @@unique([partidoId, usuarioId, tipo])
 }

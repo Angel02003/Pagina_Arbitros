@@ -12,6 +12,7 @@ function Login() {
 
   const [mensaje, setMensaje] = useState("");
   const [cargando, setCargando] = useState(false);
+  const [mostrarContrasena, setMostrarContrasena] = useState(false);
 
   const manejarCambio = (event) => {
     const { name, value } = event.target;
@@ -63,6 +64,10 @@ function Login() {
 
   return (
     <div className="login-contenedor">
+      <Link className="volver-login-superior" to="/">
+        ← Volver al inicio
+      </Link>
+
       <form className="login-formulario" onSubmit={iniciarSesion}>
         <h1>Iniciar sesión</h1>
 
@@ -85,24 +90,70 @@ function Login() {
 
         <label htmlFor="contrasena">Contraseña</label>
 
-        <input
-          id="contrasena"
-          name="contrasena"
-          type="password"
-          value={formulario.contrasena}
-          onChange={manejarCambio}
-          placeholder="Ingresa tu contraseña"
-          autoComplete="current-password"
-          required
-        />
+        <div className="campo-contrasena">
+          <input
+            id="contrasena"
+            name="contrasena"
+            type={mostrarContrasena ? "text" : "password"}
+            value={formulario.contrasena}
+            onChange={manejarCambio}
+            placeholder="Ingresa tu contraseña"
+            autoComplete="current-password"
+            required
+          />
+
+          <button
+            type="button"
+            className="boton-ver-contrasena"
+            onClick={() => setMostrarContrasena(!mostrarContrasena)}
+            aria-label={
+              mostrarContrasena ? "Ocultar contraseña" : "Mostrar contraseña"
+            }
+            title={
+              mostrarContrasena ? "Ocultar contraseña" : "Mostrar contraseña"
+            }
+          >
+            {mostrarContrasena ? (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="icono-ojo"
+              >
+                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C7 20 2.73 16.11 1 12c.92-2.17 2.36-4.09 4.18-5.56" />
+                <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c5 0 9.27 3.89 11 8a11.8 11.8 0 0 1-2.16 3.19" />
+                <path d="M14.12 14.12A3 3 0 1 1 9.88 9.88" />
+                <path d="M1 1l22 22" />
+              </svg>
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="icono-ojo"
+              >
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        </div>
 
         <button className="boton" type="submit" disabled={cargando}>
           {cargando ? "Ingresando..." : "Ingresar"}
         </button>
 
-        <Link className="volver" to="/">
-          Volver al inicio
-        </Link>
+        <div className="recuperar-contrasena-texto">
+          <Link to="/recuperar-contrasena">Cambiar contraseña</Link>
+        </div>
       </form>
     </div>
   );
