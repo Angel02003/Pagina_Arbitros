@@ -5,6 +5,7 @@ import api from "../services/api";
 const formularioUsuarioInicial = {
   nombre: "",
   correo: "",
+  telefono: "",
   contrasena: "",
   rol: "ARBITRO",
 };
@@ -65,6 +66,8 @@ function PanelDirector() {
   const [cargandoUsuarios, setCargandoUsuarios] = useState(false);
 
   const [guardandoUsuario, setGuardandoUsuario] = useState(false);
+
+  const [usuarioEditandoId, setUsuarioEditandoId] = useState(null);
 
   const [cambiandoEstadoUsuarioId, setCambiandoEstadoUsuarioId] =
     useState(null);
@@ -270,25 +273,64 @@ function PanelDirector() {
       setGuardandoUsuario(true);
       limpiarMensaje();
 
-      const respuesta = await api.post("/director/usuarios", formularioUsuario);
+      let respuesta;
+
+      if (usuarioEditandoId) {
+        respuesta = await api.patch(`/director/usuarios/${usuarioEditandoId}`, {
+          nombre: formularioUsuario.nombre,
+          telefono: formularioUsuario.telefono,
+          rol: formularioUsuario.rol,
+        });
+      } else {
+        respuesta = await api.post("/director/usuarios", formularioUsuario);
+      }
 
       setTipoMensaje("exito");
       setMensaje(respuesta.data.mensaje);
 
       setFormularioUsuario(formularioUsuarioInicial);
+      setUsuarioEditandoId(null);
       setMostrarContrasena(false);
 
       await cargarUsuarios();
     } catch (error) {
       setTipoMensaje("error");
       setMensaje(
-        error.response?.data?.mensaje || "No se pudo crear el usuario",
+        error.response?.data?.mensaje ||
+          (usuarioEditandoId
+            ? "No se pudo editar el usuario"
+            : "No se pudo crear el usuario"),
       );
     } finally {
       setGuardandoUsuario(false);
     }
   };
 
+  const editarUsuario = (item) => {
+    setFormularioUsuario({
+      nombre: item.nombre,
+      correo: item.correo,
+      telefono: item.telefono || "",
+      contrasena: "",
+      rol: item.rol,
+    });
+
+    setUsuarioEditandoId(item.id);
+    setMostrarContrasena(false);
+    limpiarMensaje();
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  const cancelarEdicionUsuario = () => {
+    setFormularioUsuario(formularioUsuarioInicial);
+    setUsuarioEditandoId(null);
+    setMostrarContrasena(false);
+    limpiarMensaje();
+  };
   const cambiarEstadoUsuario = async (item) => {
     const accion = item.activo ? "desactivar" : "activar";
 
@@ -786,6 +828,39 @@ function PanelDirector() {
             String(designacion.partido?.campeonato?.id) ===
             String(filtroDesignacionCampeonato),
         );
+
+  const enviarWhatsAppDesignacion = (designacion) => {
+    const telefono = designacion.usuario?.telefono;
+
+    if (!telefono) {
+      alert("Este usuario no tiene un número de teléfono registrado.");
+      return;
+    }
+
+    const partido = designacion.partido;
+
+    const numeroWhatsApp = telefono.replace(/\D/g, "");
+
+    const mensajeWhatsApp = `Hola ${designacion.usuario.nombre}.
+
+Has sido designado para el siguiente partido:
+
+Campeonato: ${partido?.campeonato?.nombre || "No informado"}
+Categoría: ${partido?.categoria || "Sin categoría"}
+Partido: ${partido?.equipoLocal || "-"} vs ${partido?.equipoVisita || "-"}
+Fecha: ${formatearFechaPartido(partido?.fecha)}
+Hora: ${partido?.hora || "No informada"}
+Lugar: ${partido?.lugar || "No informado"}
+Rol: ${formatearTipoDesignacion(designacion.tipo)}
+
+Observación: ${designacion.observacion || "Sin observaciones"}`;
+
+    const enlaceWhatsApp = `https://wa.me/${numeroWhatsApp}?text=${encodeURIComponent(
+      mensajeWhatsApp,
+    )}`;
+
+    window.open(enlaceWhatsApp, "_blank");
+  };
 
   const formatearTipoDesignacion = (tipo) => {
     return tipo === "ARBITRO" ? "Árbitro" : "Mesa";
@@ -1423,7 +1498,9 @@ function PanelDirector() {
           {seccion === "usuarios" && (
             <>
               <section className="director-tarjeta">
-                <h3>Crear nuevo usuario</h3>
+                <h3>
+                  {usuarioEditandoId ? "Editar usuario" : "Crear nuevo usuario"}
+                </h3>
 
                 <p>
                   El director puede crear cuentas para árbitros y personal de
@@ -1458,6 +1535,19 @@ function PanelDirector() {
                       required
                     />
                   </div>
+                  <div className="campo-formulario">
+                    <label htmlFor="telefono">Teléfono</label>
+
+                    <input
+                      id="telefono"
+                      name="telefono"
+                      type="tel"
+                      value={formularioUsuario.telefono}
+                      onChange={manejarCambioUsuario}
+                      placeholder="Ejemplo: +56912345678"
+                      required
+                    />
+                  </div>
 
                   <div className="campo-formulario">
                     <label htmlFor="contrasena">Contraseña</label>
@@ -1472,7 +1562,8 @@ function PanelDirector() {
                         placeholder="Mínimo 8 caracteres"
                         minLength="8"
                         autoComplete="new-password"
-                        required
+                        required={!usuarioEditandoId}
+                        disabled={Boolean(usuarioEditandoId)}
                       />
 
                       <button
@@ -1549,8 +1640,12 @@ function PanelDirector() {
                       disabled={guardandoUsuario}
                     >
                       {guardandoUsuario
-                        ? "Creando usuario..."
-                        : "Crear usuario"}
+                        ? usuarioEditandoId
+                          ? "Guardando..."
+                          : "Creando usuario..."
+                        : usuarioEditandoId
+                          ? "Guardar cambios"
+                          : "Crear usuario"}
                     </button>
                   </div>
                 </form>
@@ -1642,22 +1737,34 @@ function PanelDirector() {
                             </td>
 
                             <td>
-                              <button
-                                className={
-                                  item.activo
-                                    ? "boton-estado boton-desactivar"
-                                    : "boton-estado boton-activar"
-                                }
-                                type="button"
-                                onClick={() => cambiarEstadoUsuario(item)}
-                                disabled={cambiandoEstadoUsuarioId === item.id}
-                              >
-                                {cambiandoEstadoUsuarioId === item.id
-                                  ? "Guardando..."
-                                  : item.activo
-                                    ? "Desactivar"
-                                    : "Activar"}
-                              </button>
+                              <div className="acciones-tabla">
+                                <button
+                                  className="boton-accion boton-editar"
+                                  type="button"
+                                  onClick={() => editarUsuario(item)}
+                                >
+                                  Editar
+                                </button>
+
+                                <button
+                                  className={
+                                    item.activo
+                                      ? "boton-accion boton-desactivar"
+                                      : "boton-accion boton-activar"
+                                  }
+                                  type="button"
+                                  onClick={() => cambiarEstadoUsuario(item)}
+                                  disabled={
+                                    cambiandoEstadoUsuarioId === item.id
+                                  }
+                                >
+                                  {cambiandoEstadoUsuarioId === item.id
+                                    ? "Guardando..."
+                                    : item.activo
+                                      ? "Desactivar"
+                                      : "Activar"}
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))
@@ -2013,16 +2120,30 @@ function PanelDirector() {
                     </select>
                   </div>
 
-                  <div className="campo-formulario campo-boton">
+                  <div className="acciones-formulario">
                     <button
                       className="boton"
                       type="submit"
-                      disabled={guardandoPartido}
+                      disabled={guardandoUsuario}
                     >
-                      {guardandoPartido
-                        ? "Creando partido..."
-                        : "Crear partido"}
+                      {guardandoUsuario
+                        ? usuarioEditandoId
+                          ? "Guardando..."
+                          : "Creando usuario..."
+                        : usuarioEditandoId
+                          ? "Guardar cambios"
+                          : "Crear usuario"}
                     </button>
+
+                    {usuarioEditandoId && (
+                      <button
+                        className="boton boton-gris"
+                        type="button"
+                        onClick={cancelarEdicionUsuario}
+                      >
+                        Cancelar
+                      </button>
+                    )}
                   </div>
                 </form>
               </section>
@@ -2498,19 +2619,40 @@ function PanelDirector() {
                             </td>
 
                             <td>
-                              <button
-                                className="boton-accion boton-desactivar"
-                                type="button"
-                                onClick={() => eliminarDesignacion(designacion)}
-                                disabled={
-                                  eliminandoDesignacionId === designacion.id ||
-                                  designacion.partido?.estado === "FINALIZADO"
-                                }
-                              >
-                                {eliminandoDesignacionId === designacion.id
-                                  ? "Eliminando..."
-                                  : "Eliminar"}
-                              </button>
+                              <div className="acciones-tabla">
+                                <button
+                                  className="boton-accion boton-whatsapp"
+                                  type="button"
+                                  onClick={() =>
+                                    enviarWhatsAppDesignacion(designacion)
+                                  }
+                                  disabled={!designacion.usuario?.telefono}
+                                  title={
+                                    designacion.usuario?.telefono
+                                      ? "Enviar designación por WhatsApp"
+                                      : "Usuario sin teléfono registrado"
+                                  }
+                                >
+                                  WhatsApp
+                                </button>
+
+                                <button
+                                  className="boton-accion boton-desactivar"
+                                  type="button"
+                                  onClick={() =>
+                                    eliminarDesignacion(designacion)
+                                  }
+                                  disabled={
+                                    eliminandoDesignacionId ===
+                                      designacion.id ||
+                                    designacion.partido?.estado === "FINALIZADO"
+                                  }
+                                >
+                                  {eliminandoDesignacionId === designacion.id
+                                    ? "Eliminando..."
+                                    : "Eliminar"}
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))

@@ -142,6 +142,7 @@ function PanelMesa() {
                     <th>Campeonato</th>
                     <th>Equipo local</th>
                     <th>Equipo visita</th>
+                    <th>Categoría</th>
                     <th>Fecha</th>
                     <th>Hora</th>
                     <th>Lugar</th>
@@ -154,7 +155,7 @@ function PanelMesa() {
                 <tbody>
                   {designaciones.length === 0 ? (
                     <tr>
-                      <td colSpan="9" className="tabla-vacia">
+                      <td colSpan="10" className="tabla-vacia">
                         No tienes designaciones en {nombresMeses[mes - 1]} de{" "}
                         {anio}.
                       </td>
@@ -168,6 +169,7 @@ function PanelMesa() {
                           <td>{partido.campeonato.nombre}</td>
                           <td>{partido.equipoLocal}</td>
                           <td>{partido.equipoVisita}</td>
+                          <td>{partido.categoria || "Sin categoría"}</td>
 
                           <td>
                             {new Date(partido.fecha).toLocaleDateString(
