@@ -34,6 +34,7 @@ model Usuario {
   id                 Int       @id @default(autoincrement())
   nombre             String
   correo             String    @unique
+  telefono           String?
   contrasenaHash     String
   rol                Rol
   activo             Boolean   @default(true)

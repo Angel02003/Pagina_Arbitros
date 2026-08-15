@@ -86,13 +86,14 @@ router.post(
   autorizarRoles("DIRECTOR"),
   async (req, res) => {
     try {
-      let { nombre, correo, contrasena, rol } = req.body;
+      let { nombre, correo, telefono, contrasena, rol } = req.body;
 
       nombre = nombre?.trim();
       correo = correo?.trim().toLowerCase();
+      telefono = telefono?.trim();
       rol = rol?.trim().toUpperCase();
 
-      if (!nombre || !correo || !contrasena || !rol) {
+      if (!nombre || !correo || !telefono || !contrasena || !rol) {
         return res.status(400).json({
           mensaje: "Todos los campos son obligatorios",
         });
@@ -130,6 +131,7 @@ router.post(
         data: {
           nombre,
           correo,
+          telefono,
           contrasenaHash,
           rol,
         },
@@ -137,6 +139,7 @@ router.post(
           id: true,
           nombre: true,
           correo: true,
+          telefono: true,
           rol: true,
           activo: true,
           correoVerificadoEn: true,
@@ -344,6 +347,7 @@ router.get(
           id: true,
           nombre: true,
           correo: true,
+          telefono: true,
           rol: true,
           activo: true,
           correoVerificadoEn: true,
@@ -390,6 +394,7 @@ router.get(
         select: {
           id: true,
           nombre: true,
+          telefono: true,
         },
         orderBy: {
           nombre: "asc",
@@ -429,6 +434,7 @@ router.get(
         select: {
           id: true,
           nombre: true,
+          telefono: true,
         },
         orderBy: {
           nombre: "asc",
@@ -741,6 +747,8 @@ router.get(
                 select: {
                   id: true,
                   nombre: true,
+                  correo: true,
+                  telefono: true,
                   rol: true,
                 },
               },
@@ -1013,6 +1021,7 @@ router.post(
               id: true,
               nombre: true,
               correo: true,
+              telefono: true,
               rol: true,
             },
           },
@@ -1194,6 +1203,7 @@ router.get(
               id: true,
               nombre: true,
               correo: true,
+              telefono: true,
               rol: true,
             },
           },
@@ -1395,6 +1405,98 @@ router.get(
       });
     } catch (error) {
       console.error("Error al generar resumen mensual:", error);
+
+      return res.status(500).json({
+        mensaje: "Error interno del servidor",
+      });
+    }
+  },
+);
+/*
+|--------------------------------------------------------------------------
+| EDITAR USUARIO
+|--------------------------------------------------------------------------
+| Permite modificar nombre, teléfono y rol de un ARBITRO o MESA.
+*/
+router.patch(
+  "/usuarios/:id",
+  verificarToken,
+  autorizarRoles("DIRECTOR"),
+  async (req, res) => {
+    try {
+      const usuarioId = Number(req.params.id);
+
+      let { nombre, telefono, rol } = req.body;
+
+      if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
+        return res.status(400).json({
+          mensaje: "El ID del usuario no es válido",
+        });
+      }
+
+      nombre = nombre?.trim();
+      telefono = telefono?.trim();
+      rol = rol?.trim().toUpperCase();
+
+      if (!nombre || !telefono || !rol) {
+        return res.status(400).json({
+          mensaje: "Nombre, teléfono y rol son obligatorios",
+        });
+      }
+
+      const rolesPermitidos = ["ARBITRO", "MESA"];
+
+      if (!rolesPermitidos.includes(rol)) {
+        return res.status(400).json({
+          mensaje: "El rol debe ser ARBITRO o MESA",
+        });
+      }
+
+      const usuarioExistente = await prisma.usuario.findUnique({
+        where: {
+          id: usuarioId,
+        },
+      });
+
+      if (!usuarioExistente) {
+        return res.status(404).json({
+          mensaje: "El usuario no existe",
+        });
+      }
+
+      if (!["ARBITRO", "MESA"].includes(usuarioExistente.rol)) {
+        return res.status(400).json({
+          mensaje: "Solo se pueden editar usuarios ARBITRO o MESA",
+        });
+      }
+
+      const usuario = await prisma.usuario.update({
+        where: {
+          id: usuarioId,
+        },
+        data: {
+          nombre,
+          telefono,
+          rol,
+        },
+        select: {
+          id: true,
+          nombre: true,
+          correo: true,
+          telefono: true,
+          rol: true,
+          activo: true,
+          correoVerificadoEn: true,
+          creadoEn: true,
+        },
+      });
+
+      return res.json({
+        mensaje: "Usuario actualizado correctamente",
+        usuario,
+      });
+    } catch (error) {
+      console.error("Error al editar usuario:", error);
 
       return res.status(500).json({
         mensaje: "Error interno del servidor",
