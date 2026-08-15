@@ -33,11 +33,6 @@ function PanelMesa() {
     "Diciembre",
   ];
 
-  const aniosDisponibles = Array.from(
-    { length: 15 },
-    (_, indice) => fechaActual.getFullYear() - 3 + indice,
-  );
-
   useEffect(() => {
     const cargarInformacion = async () => {
       try {
@@ -122,17 +117,14 @@ function PanelMesa() {
             <div>
               <label htmlFor="anio">Año</label>
 
-              <select
+              <input
                 id="anio"
+                type="number"
+                min="2020"
+                max="2040"
                 value={anio}
                 onChange={(event) => setAnio(Number(event.target.value))}
-              >
-                {aniosDisponibles.map((anioDisponible) => (
-                  <option key={anioDisponible} value={anioDisponible}>
-                    {anioDisponible}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
         </section>

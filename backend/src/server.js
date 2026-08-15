@@ -18,6 +18,58 @@ const app = express();
 
 /*
 |--------------------------------------------------------------------------
+| ELIMINAR USUARIOS CON VERIFICACIÓN DE CORREO VENCIDA
+|--------------------------------------------------------------------------
+*/
+
+const eliminarUsuariosNoVerificadosVencidos = async () => {
+  try {
+    const verificacionesVencidas = await prisma.verificacionCorreo.findMany({
+      where: {
+        usado: false,
+
+        expiraEn: {
+          lt: new Date(),
+        },
+
+        usuario: {
+          correoVerificadoEn: null,
+        },
+      },
+
+      select: {
+        usuarioId: true,
+      },
+    });
+
+    const usuariosIds = [
+      ...new Set(
+        verificacionesVencidas.map((verificacion) => verificacion.usuarioId),
+      ),
+    ];
+
+    if (usuariosIds.length === 0) {
+      return;
+    }
+
+    const resultado = await prisma.usuario.deleteMany({
+      where: {
+        id: {
+          in: usuariosIds,
+        },
+
+        correoVerificadoEn: null,
+      },
+    });
+
+    console.log(`Usuarios no verificados eliminados: ${resultado.count}`);
+  } catch (error) {
+    console.error("Error al eliminar usuarios no verificados:", error);
+  }
+};
+
+/*
+|--------------------------------------------------------------------------
 | MIDDLEWARES GENERALES
 |--------------------------------------------------------------------------
 */
@@ -197,6 +249,22 @@ app.use((req, res) => {
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`Servidor funcionando en http://localhost:${PORT}`);
+
+  /*
+  |--------------------------------------------------------------------------
+  | LIMPIEZA AL INICIAR EL SERVIDOR
+  |--------------------------------------------------------------------------
+  */
+
+  await eliminarUsuariosNoVerificadosVencidos();
+
+  /*
+  |--------------------------------------------------------------------------
+  | REVISAR CADA 1 HORA
+  |--------------------------------------------------------------------------
+  */
+
+  setInterval(eliminarUsuariosNoVerificadosVencidos, 60 * 60 * 1000);
 });

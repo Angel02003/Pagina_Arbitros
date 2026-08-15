@@ -127,6 +127,9 @@ function PanelDirector() {
     formularioDesignacionInicial,
   );
 
+  const [busquedaPersonaDesignacion, setBusquedaPersonaDesignacion] =
+    useState("");
+
   const [cargandoDesignaciones, setCargandoDesignaciones] = useState(false);
 
   const [guardandoDesignacion, setGuardandoDesignacion] = useState(false);
@@ -136,13 +139,36 @@ function PanelDirector() {
   const [filtroDesignacionCampeonato, setFiltroDesignacionCampeonato] =
     useState("");
 
+  const fechaActual = new Date();
+
+  /*
+|--------------------------------------------------------------------------
+| ESTADOS DE ESTADÍSTICAS DE DESIGNACIONES
+|--------------------------------------------------------------------------
+*/
+
+  const [estadisticasDesignaciones, setEstadisticasDesignaciones] = useState({
+    periodo: null,
+    campeonato: null,
+    totalDesignaciones: 0,
+    estadisticas: [],
+  });
+
+  const [filtroEstadisticas, setFiltroEstadisticas] = useState({
+    mes: String(fechaActual.getMonth() + 1),
+    anio: String(fechaActual.getFullYear()),
+    campeonatoId: "",
+    nombre: "",
+    rol: "",
+  });
+
+  const [cargandoEstadisticas, setCargandoEstadisticas] = useState(false);
+
   /*
 |--------------------------------------------------------------------------
 | ESTADOS DE PAGOS MENSUALES
 |--------------------------------------------------------------------------
 */
-
-  const fechaActual = new Date();
 
   const [pagosMensuales, setPagosMensuales] = useState({
     periodo: null,
@@ -161,6 +187,8 @@ function PanelDirector() {
   const [filtroRolPago, setFiltroRolPago] = useState("");
 
   const [filtroPersonaPago, setFiltroPersonaPago] = useState("");
+
+  const [busquedaPersonaPago, setBusquedaPersonaPago] = useState("");
   /*
   |--------------------------------------------------------------------------
   | ESTADOS DE PUBLICACIONES
@@ -659,6 +687,10 @@ function PanelDirector() {
           }
         : {}),
     }));
+
+    if (name === "tipo") {
+      setBusquedaPersonaDesignacion("");
+    }
   };
 
   const crearDesignacion = async (event) => {
@@ -727,6 +759,21 @@ function PanelDirector() {
   const personasDisponibles =
     formularioDesignacion.tipo === "ARBITRO" ? arbitros : mesas;
 
+  const personasDesignacionFiltradas = personasDisponibles.filter((persona) =>
+    persona.nombre
+      .toLowerCase()
+      .includes(busquedaPersonaDesignacion.trim().toLowerCase()),
+  );
+
+  const seleccionarPersonaDesignacion = (persona) => {
+    setFormularioDesignacion((datosAnteriores) => ({
+      ...datosAnteriores,
+      usuarioId: String(persona.id),
+    }));
+
+    setBusquedaPersonaDesignacion(persona.nombre);
+  };
+
   const partidosDisponibles = partidos.filter(
     (partido) => !["FINALIZADO", "CANCELADO"].includes(partido.estado),
   );
@@ -739,10 +786,10 @@ function PanelDirector() {
             String(designacion.partido?.campeonato?.id) ===
             String(filtroDesignacionCampeonato),
         );
+
   const formatearTipoDesignacion = (tipo) => {
     return tipo === "ARBITRO" ? "Árbitro" : "Mesa";
   };
-
   const formatearDinero = (valor) => {
     return Number(valor || 0).toLocaleString("es-CL", {
       style: "currency",
@@ -751,6 +798,99 @@ function PanelDirector() {
     });
   };
 
+  /*
+  |--------------------------------------------------------------------------
+  | ESTADÍSTICAS DE DESIGNACIONES
+  |--------------------------------------------------------------------------
+  */
+
+  const cargarEstadisticasDesignaciones = useCallback(async () => {
+    try {
+      setCargandoEstadisticas(true);
+      limpiarMensaje();
+
+      const parametros = {
+        mes: filtroEstadisticas.mes,
+        anio: filtroEstadisticas.anio,
+      };
+
+      if (filtroEstadisticas.campeonatoId) {
+        parametros.campeonatoId = filtroEstadisticas.campeonatoId;
+      }
+
+      const respuesta = await api.get("/director/estadisticas-designaciones", {
+        params: parametros,
+      });
+
+      setEstadisticasDesignaciones({
+        periodo: respuesta.data.periodo || null,
+        campeonato: respuesta.data.campeonato || null,
+        totalDesignaciones: respuesta.data.totalDesignaciones || 0,
+        estadisticas: respuesta.data.estadisticas || [],
+      });
+    } catch (error) {
+      setTipoMensaje("error");
+
+      setMensaje(
+        error.response?.data?.mensaje ||
+          "No se pudieron cargar las estadísticas de designaciones",
+      );
+
+      setEstadisticasDesignaciones({
+        periodo: null,
+        campeonato: null,
+        totalDesignaciones: 0,
+        estadisticas: [],
+      });
+    } finally {
+      setCargandoEstadisticas(false);
+    }
+  }, [
+    filtroEstadisticas.mes,
+    filtroEstadisticas.anio,
+    filtroEstadisticas.campeonatoId,
+  ]);
+
+  const manejarFiltroEstadisticas = (event) => {
+    const { name, value } = event.target;
+
+    setFiltroEstadisticas((datosAnteriores) => ({
+      ...datosAnteriores,
+      [name]: value,
+    }));
+  };
+
+  const estadisticasFiltradas = [...estadisticasDesignaciones.estadisticas]
+    .filter((persona) => {
+      const nombreBuscado = filtroEstadisticas.nombre.trim().toLowerCase();
+
+      const coincideNombre =
+        !nombreBuscado || persona.nombre.toLowerCase().includes(nombreBuscado);
+
+      const coincideRol =
+        !filtroEstadisticas.rol || persona.rol === filtroEstadisticas.rol;
+
+      return coincideNombre && coincideRol;
+    })
+    .sort((a, b) => {
+      if (b.cantidad !== a.cantidad) {
+        return b.cantidad - a.cantidad;
+      }
+
+      return a.nombre.localeCompare(b.nombre, "es");
+    });
+
+  const totalDesignacionesEstadisticas = estadisticasFiltradas.reduce(
+    (acumulado, persona) => acumulado + Number(persona.cantidad || 0),
+    0,
+  );
+
+  const totalPersonasEstadisticas = estadisticasFiltradas.length;
+
+  const promedioDesignacionesEstadisticas =
+    totalPersonasEstadisticas > 0
+      ? (totalDesignacionesEstadisticas / totalPersonasEstadisticas).toFixed(1)
+      : "0.0";
   /*
 |--------------------------------------------------------------------------
 | PAGOS MENSUALES
@@ -777,6 +917,7 @@ function PanelDirector() {
       });
     } catch (error) {
       setTipoMensaje("error");
+
       setMensaje(
         error.response?.data?.mensaje ||
           "No se pudieron cargar los pagos mensuales",
@@ -819,6 +960,17 @@ function PanelDirector() {
     personaA.nombre.localeCompare(personaB.nombre, "es"),
   );
 
+  const personasPagosFiltradas = personasPagos.filter((persona) =>
+    persona.nombre
+      .toLowerCase()
+      .includes(busquedaPersonaPago.trim().toLowerCase()),
+  );
+
+  const seleccionarPersonaPago = (persona) => {
+    setFiltroPersonaPago(String(persona.id));
+    setBusquedaPersonaPago(persona.nombre);
+  };
+
   const pagosFiltrados = pagosMensuales.detalle.filter((pago) => {
     const coincideRol = filtroRolPago === "" || pago.rol === filtroRolPago;
 
@@ -838,6 +990,7 @@ function PanelDirector() {
     (acumulado, pago) => acumulado + pago.subtotal,
     0,
   );
+
   /*
   |--------------------------------------------------------------------------
   | PUBLICACIONES
@@ -1118,6 +1271,10 @@ function PanelDirector() {
       cargarMesas();
       cargarDesignaciones();
     }
+    if (seccion === "estadisticas") {
+      cargarCampeonatos();
+      cargarEstadisticasDesignaciones();
+    }
     if (seccion === "pagos") {
       cargarPagosMensuales();
     }
@@ -1133,6 +1290,7 @@ function PanelDirector() {
     cargarArbitros,
     cargarMesas,
     cargarDesignaciones,
+    cargarEstadisticasDesignaciones,
     cargarPagosMensuales,
     cargarPublicaciones,
   ]);
@@ -1160,6 +1318,7 @@ function PanelDirector() {
     campeonatos: "Gestión de campeonatos",
     partidos: "Gestión de partidos",
     designaciones: "Gestión de designaciones",
+    estadisticas: "Estadísticas de designaciones",
     pagos: "Resumen mensual de pagos",
     publicaciones: "Noticias y publicaciones",
   };
@@ -1219,6 +1378,13 @@ function PanelDirector() {
             Designaciones
           </button>
 
+          <button
+            type="button"
+            className={seccion === "estadisticas" ? "menu-director-activo" : ""}
+            onClick={() => cambiarSeccion("estadisticas")}
+          >
+            Estadísticas
+          </button>
           <button
             type="button"
             className={seccion === "pagos" ? "menu-director-activo" : ""}
@@ -1455,15 +1621,20 @@ function PanelDirector() {
                             <td>
                               <span
                                 className={
-                                  item.activo
-                                    ? "estado-usuario-activo"
-                                    : "estado-usuario-inactivo"
+                                  !item.correoVerificadoEn
+                                    ? "estado-usuario-pendiente"
+                                    : item.activo
+                                      ? "estado-usuario-activo"
+                                      : "estado-usuario-inactivo"
                                 }
                               >
-                                {item.activo ? "ACTIVO" : "INACTIVO"}
+                                {!item.correoVerificadoEn
+                                  ? "PENDIENTE"
+                                  : item.activo
+                                    ? "ACTIVO"
+                                    : "INACTIVO"}
                               </span>
                             </td>
-
                             <td>
                               {new Date(item.creadoEn).toLocaleDateString(
                                 "es-CL",
@@ -2131,26 +2302,53 @@ function PanelDirector() {
                     </select>
                   </div>
 
-                  <div className="campo-formulario">
-                    <label htmlFor="usuarioDesignacion">Persona</label>
+                  <div className="campo-formulario campo-persona-designacion">
+                    <label htmlFor="buscarPersonaDesignacion">Persona</label>
 
-                    <select
-                      id="usuarioDesignacion"
-                      name="usuarioId"
-                      value={formularioDesignacion.usuarioId}
-                      onChange={manejarCambioDesignacion}
-                      required
-                    >
-                      <option value="">Seleccionar persona</option>
+                    <input
+                      id="buscarPersonaDesignacion"
+                      type="text"
+                      value={busquedaPersonaDesignacion}
+                      onChange={(event) => {
+                        setBusquedaPersonaDesignacion(event.target.value);
 
-                      {personasDisponibles.map((persona) => (
-                        <option key={persona.id} value={persona.id}>
-                          {persona.nombre}
-                        </option>
-                      ))}
-                    </select>
+                        setFormularioDesignacion((datosAnteriores) => ({
+                          ...datosAnteriores,
+                          usuarioId: "",
+                        }));
+                      }}
+                      placeholder={
+                        formularioDesignacion.tipo === "ARBITRO"
+                          ? "Buscar árbitro..."
+                          : "Buscar personal de mesa..."
+                      }
+                      autoComplete="off"
+                    />
+
+                    {busquedaPersonaDesignacion &&
+                      !formularioDesignacion.usuarioId && (
+                        <div className="resultados-persona-designacion">
+                          {personasDesignacionFiltradas.length === 0 ? (
+                            <div className="persona-designacion-vacia">
+                              No se encontraron personas.
+                            </div>
+                          ) : (
+                            personasDesignacionFiltradas.map((persona) => (
+                              <button
+                                key={persona.id}
+                                type="button"
+                                className="opcion-persona-designacion"
+                                onClick={() =>
+                                  seleccionarPersonaDesignacion(persona)
+                                }
+                              >
+                                {persona.nombre}
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      )}
                   </div>
-
                   <div className="campo-formulario">
                     <label htmlFor="observacionDesignacion">Observación</label>
 
@@ -2324,6 +2522,261 @@ function PanelDirector() {
             </>
           )}
 
+          {/* ESTADÍSTICAS DE DESIGNACIONES */}
+          {seccion === "estadisticas" && (
+            <>
+              <section className="director-tarjeta">
+                <div className="encabezado-listado">
+                  <div>
+                    <h3>Estadísticas mensuales de designaciones</h3>
+
+                    <p>
+                      Consulta la cantidad de designaciones realizadas a cada
+                      árbitro o persona de mesa durante el mes seleccionado.
+                    </p>
+                  </div>
+
+                  <button
+                    className="boton boton-secundario"
+                    type="button"
+                    onClick={cargarEstadisticasDesignaciones}
+                    disabled={cargandoEstadisticas}
+                  >
+                    {cargandoEstadisticas ? "Actualizando..." : "Actualizar"}
+                  </button>
+                </div>
+
+                <div className="filtros-estadisticas">
+                  {/* MES */}
+                  <div className="campo-formulario">
+                    <label htmlFor="mesEstadisticas">Mes</label>
+
+                    <select
+                      id="mesEstadisticas"
+                      name="mes"
+                      value={filtroEstadisticas.mes}
+                      onChange={manejarFiltroEstadisticas}
+                    >
+                      <option value="1">Enero</option>
+                      <option value="2">Febrero</option>
+                      <option value="3">Marzo</option>
+                      <option value="4">Abril</option>
+                      <option value="5">Mayo</option>
+                      <option value="6">Junio</option>
+                      <option value="7">Julio</option>
+                      <option value="8">Agosto</option>
+                      <option value="9">Septiembre</option>
+                      <option value="10">Octubre</option>
+                      <option value="11">Noviembre</option>
+                      <option value="12">Diciembre</option>
+                    </select>
+                  </div>
+
+                  {/* AÑO */}
+                  <div className="campo-formulario">
+                    <label htmlFor="anioEstadisticas">Año</label>
+
+                    <input
+                      id="anioEstadisticas"
+                      name="anio"
+                      type="number"
+                      min="2000"
+                      value={filtroEstadisticas.anio}
+                      onChange={manejarFiltroEstadisticas}
+                    />
+                  </div>
+
+                  {/* CAMPEONATO */}
+                  <div className="campo-formulario">
+                    <label htmlFor="campeonatoEstadisticas">Campeonato</label>
+
+                    <select
+                      id="campeonatoEstadisticas"
+                      name="campeonatoId"
+                      value={filtroEstadisticas.campeonatoId}
+                      onChange={manejarFiltroEstadisticas}
+                    >
+                      <option value="">Todos los campeonatos</option>
+
+                      {campeonatos.map((campeonato) => (
+                        <option key={campeonato.id} value={campeonato.id}>
+                          {campeonato.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* NOMBRE */}
+                  <div className="campo-formulario filtro-estadisticas-busqueda">
+                    <label htmlFor="nombreEstadisticas">Nombre</label>
+
+                    <input
+                      id="nombreEstadisticas"
+                      name="nombre"
+                      type="text"
+                      value={filtroEstadisticas.nombre}
+                      onChange={manejarFiltroEstadisticas}
+                      placeholder="Buscar persona..."
+                      autoComplete="off"
+                    />
+
+                    {filtroEstadisticas.nombre.trim() !== "" &&
+                      !estadisticasDesignaciones.estadisticas.some(
+                        (persona) =>
+                          persona.nombre === filtroEstadisticas.nombre,
+                      ) && (
+                        <div className="resultados-estadisticas-persona">
+                          {estadisticasDesignaciones.estadisticas
+                            .filter((persona) =>
+                              persona.nombre
+                                .toLowerCase()
+                                .includes(
+                                  filtroEstadisticas.nombre.toLowerCase(),
+                                ),
+                            )
+                            .map((persona) => (
+                              <button
+                                key={persona.usuarioId}
+                                type="button"
+                                className="opcion-estadisticas-persona"
+                                onClick={() =>
+                                  setFiltroEstadisticas((datosAnteriores) => ({
+                                    ...datosAnteriores,
+                                    nombre: persona.nombre,
+                                  }))
+                                }
+                              >
+                                {persona.nombre}
+                              </button>
+                            ))}
+                        </div>
+                      )}
+                  </div>
+
+                  {/* ROL */}
+                  <div className="campo-formulario">
+                    <label htmlFor="rolEstadisticas">Rol</label>
+
+                    <select
+                      id="rolEstadisticas"
+                      name="rol"
+                      value={filtroEstadisticas.rol}
+                      onChange={manejarFiltroEstadisticas}
+                    >
+                      <option value="">Todos los roles</option>
+                      <option value="ARBITRO">Árbitro</option>
+                      <option value="MESA">Mesa</option>
+                    </select>
+                  </div>
+                </div>
+              </section>
+
+              <section className="director-tarjeta">
+                <div className="encabezado-detalle-estadisticas">
+                  <div>
+                    <h3>
+                      {estadisticasDesignaciones.periodo
+                        ? `${estadisticasDesignaciones.periodo.nombreMes} de ${estadisticasDesignaciones.periodo.anio}`
+                        : "Resultado"}
+                    </h3>
+
+                    <p>
+                      Campeonato:{" "}
+                      <strong>
+                        {estadisticasDesignaciones.campeonato?.nombre ||
+                          "Todos los campeonatos"}
+                      </strong>
+                    </p>
+                  </div>
+
+                  <div className="total-estadisticas">
+                    Total de designaciones: {totalDesignacionesEstadisticas}
+                  </div>
+                </div>
+
+                {/* TARJETAS RESUMEN */}
+                <div className="resumen-estadisticas">
+                  <div className="tarjeta-resumen-estadistica">
+                    <span>Personas visibles</span>
+
+                    <strong>{totalPersonasEstadisticas}</strong>
+                  </div>
+
+                  <div className="tarjeta-resumen-estadistica">
+                    <span>Designaciones visibles</span>
+
+                    <strong>{totalDesignacionesEstadisticas}</strong>
+                  </div>
+
+                  <div className="tarjeta-resumen-estadistica">
+                    <span>Promedio por persona</span>
+
+                    <strong>{promedioDesignacionesEstadisticas}</strong>
+                  </div>
+                </div>
+
+                {/* TABLA */}
+                <div className="contenedor-tabla">
+                  <table className="tabla-datos tabla-estadisticas">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Nombre</th>
+                        <th>Rol</th>
+                        <th>Cantidad de designaciones</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {cargandoEstadisticas ? (
+                        <tr>
+                          <td colSpan="4" className="tabla-vacia">
+                            Cargando estadísticas...
+                          </td>
+                        </tr>
+                      ) : estadisticasFiltradas.length === 0 ? (
+                        <tr>
+                          <td colSpan="4" className="tabla-vacia">
+                            No existen resultados para los filtros
+                            seleccionados.
+                          </td>
+                        </tr>
+                      ) : (
+                        estadisticasFiltradas.map((persona, indice) => (
+                          <tr key={persona.usuarioId}>
+                            <td>{indice + 1}</td>
+
+                            <td>
+                              <strong>{persona.nombre}</strong>
+                            </td>
+
+                            <td>
+                              <span
+                                className={`etiqueta-rol ${
+                                  persona.rol === "ARBITRO"
+                                    ? "etiqueta-arbitro"
+                                    : "etiqueta-mesa"
+                                }`}
+                              >
+                                {persona.rol === "ARBITRO" ? "Árbitro" : "Mesa"}
+                              </span>
+                            </td>
+
+                            <td>
+                              <span className="cantidad-estadistica">
+                                {persona.cantidad}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
+          )}
+
           {/* PAGOS MENSUALES */}
           {seccion === "pagos" && (
             <>
@@ -2396,6 +2849,7 @@ function PanelDirector() {
                       onChange={(event) => {
                         setFiltroRolPago(event.target.value);
                         setFiltroPersonaPago("");
+                        setBusquedaPersonaPago("");
                       }}
                     >
                       <option value="">Todos los roles</option>
@@ -2404,24 +2858,44 @@ function PanelDirector() {
                     </select>
                   </div>
 
-                  <div className="campo-formulario">
-                    <label htmlFor="personaPago">Persona</label>
+                  <div className="campo-formulario campo-persona-pago">
+                    <label htmlFor="buscarPersonaPago">Persona</label>
 
-                    <select
-                      id="personaPago"
-                      value={filtroPersonaPago}
-                      onChange={(event) =>
-                        setFiltroPersonaPago(event.target.value)
-                      }
-                    >
-                      <option value="">Todas las personas</option>
+                    <input
+                      id="buscarPersonaPago"
+                      type="text"
+                      value={busquedaPersonaPago}
+                      onChange={(event) => {
+                        setBusquedaPersonaPago(event.target.value);
+                        setFiltroPersonaPago("");
+                      }}
+                      placeholder="Buscar persona..."
+                      autoComplete="off"
+                    />
 
-                      {personasPagos.map((persona) => (
-                        <option key={persona.id} value={persona.id}>
-                          {persona.nombre}
-                        </option>
-                      ))}
-                    </select>
+                    {busquedaPersonaPago.trim() !== "" &&
+                      !personasPagos.some(
+                        (persona) => persona.nombre === busquedaPersonaPago,
+                      ) && (
+                        <div className="resultados-persona-pago">
+                          {personasPagosFiltradas.length === 0 ? (
+                            <div className="persona-pago-vacia">
+                              No se encontraron personas.
+                            </div>
+                          ) : (
+                            personasPagosFiltradas.map((persona) => (
+                              <button
+                                key={persona.id}
+                                type="button"
+                                className="opcion-persona-pago"
+                                onClick={() => seleccionarPersonaPago(persona)}
+                              >
+                                {persona.nombre}
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      )}
                   </div>
 
                   <div className="campo-formulario campo-boton">

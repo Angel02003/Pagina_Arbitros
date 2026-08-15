@@ -288,7 +288,8 @@ input:focus-visible,
   color: #26354d;
 }
 
-.filtros-fecha select {
+.filtros-fecha select,
+.filtros-fecha input {
   min-width: 135px;
   padding: 10px 12px;
   border: 1px solid #aebbc7;
@@ -1139,4 +1140,329 @@ input:focus-visible,
   width: 22px;
   height: 22px;
   pointer-events: none;
+}
+
+/* =========================================================
+   MÓDULO DE ESTADÍSTICAS DE DESIGNACIONES
+   ========================================================= */
+
+.filtros-estadisticas {
+  display: grid;
+  grid-template-columns:
+    minmax(150px, 0.8fr)
+    minmax(150px, 0.8fr)
+    minmax(220px, 1.2fr)
+    minmax(250px, 1.4fr)
+    minmax(180px, 0.9fr);
+  gap: 18px;
+  align-items: end;
+  margin-top: 22px;
+  padding: 20px;
+  background: #f4f7fa;
+  border: 1px solid #d6e0e8;
+  border-radius: 10px;
+}
+
+.filtro-estadisticas-busqueda {
+  min-width: 0;
+}
+
+.encabezado-detalle-estadisticas {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.encabezado-detalle-estadisticas h3 {
+  margin-bottom: 6px;
+}
+
+.encabezado-detalle-estadisticas p {
+  margin: 0;
+  color: #596579;
+}
+
+.total-estadisticas {
+  padding: 12px 18px;
+  background: #edf3f7;
+  border: 1px solid #d3e0e8;
+  border-radius: 9px;
+
+  color: #0b3c5d;
+  font-size: 17px;
+  font-weight: bold;
+
+  white-space: nowrap;
+}
+
+/* =========================================================
+   TARJETAS DE RESUMEN
+   ========================================================= */
+
+.resumen-estadisticas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(200px, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.tarjeta-resumen-estadistica {
+  min-height: 105px;
+
+  padding: 20px;
+
+  background: #f7f9fb;
+  border: 1px solid #d8e0e7;
+  border-radius: 10px;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tarjeta-resumen-estadistica span {
+  color: #5b6570;
+  font-size: 15px;
+}
+
+.tarjeta-resumen-estadistica strong {
+  color: #0b3c5d;
+  font-size: 28px;
+}
+
+/* =========================================================
+   TABLA DE ESTADÍSTICAS
+   ========================================================= */
+
+.tabla-estadisticas {
+  min-width: 760px;
+}
+
+.tabla-estadisticas th:first-child,
+.tabla-estadisticas td:first-child {
+  width: 70px;
+  text-align: center;
+}
+
+.tabla-estadisticas th:last-child,
+.tabla-estadisticas td:last-child {
+  width: 210px;
+  text-align: center;
+}
+
+.cantidad-estadistica {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 46px;
+  height: 34px;
+
+  padding: 0 12px;
+
+  border-radius: 18px;
+
+  background: #dceaf3;
+  color: #0b3c5d;
+
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 1300px) {
+  .filtros-estadisticas {
+    grid-template-columns: repeat(2, minmax(200px, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .resumen-estadisticas {
+    grid-template-columns: 1fr;
+  }
+
+  .encabezado-detalle-estadisticas {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .total-estadisticas {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 650px) {
+  .filtros-estadisticas {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================
+   BUSCADOR DE PERSONA EN DESIGNACIONES
+   ========================================================= */
+
+.campo-persona-designacion {
+  position: relative;
+}
+
+.campo-persona-designacion input {
+  width: 100%;
+}
+
+.resultados-persona-designacion {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+
+  max-height: 220px;
+  overflow-y: auto;
+
+  background: white;
+  border: 1px solid #aebbc7;
+  border-radius: 8px;
+
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+
+  z-index: 100;
+}
+
+.opcion-persona-designacion {
+  width: 100%;
+
+  border: none;
+  border-bottom: 1px solid #e1e6eb;
+
+  padding: 11px 12px;
+
+  background: white;
+  color: #172033;
+
+  text-align: left;
+  cursor: pointer;
+}
+
+.opcion-persona-designacion:last-child {
+  border-bottom: none;
+}
+
+.opcion-persona-designacion:hover {
+  background: #eaf2f8;
+  color: #0b3c5d;
+}
+
+.persona-designacion-vacia {
+  padding: 12px;
+  color: #667386;
+}
+
+.filtro-estadisticas-busqueda {
+  position: relative;
+}
+
+.resultados-estadisticas-persona {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+
+  max-height: 220px;
+  overflow-y: auto;
+
+  background: white;
+  border: 1px solid #aebbc7;
+  border-radius: 8px;
+
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+
+  z-index: 100;
+}
+
+.opcion-estadisticas-persona {
+  width: 100%;
+
+  padding: 11px 12px;
+
+  border: none;
+  border-bottom: 1px solid #e1e6eb;
+
+  background: white;
+  color: #172033;
+
+  text-align: left;
+  cursor: pointer;
+}
+
+.opcion-estadisticas-persona:last-child {
+  border-bottom: none;
+}
+
+.opcion-estadisticas-persona:hover {
+  background: #eaf2f8;
+  color: #0b3c5d;
+}
+
+.campo-persona-pago {
+  position: relative;
+}
+
+.resultados-persona-pago {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+
+  max-height: 220px;
+  overflow-y: auto;
+
+  background: white;
+  border: 1px solid #aebbc7;
+  border-radius: 8px;
+
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+
+  z-index: 100;
+}
+
+.opcion-persona-pago {
+  width: 100%;
+  padding: 11px 12px;
+
+  border: none;
+  border-bottom: 1px solid #e1e6eb;
+
+  background: white;
+  color: #172033;
+
+  text-align: left;
+  cursor: pointer;
+}
+
+.opcion-persona-pago:last-child {
+  border-bottom: none;
+}
+
+.opcion-persona-pago:hover {
+  background: #eaf2f8;
+  color: #0b3c5d;
+}
+
+.persona-pago-vacia {
+  padding: 12px;
+  color: #667386;
+}
+.estado-usuario-pendiente {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fff3cd;
+  color: #856404;
+  font-weight: bold;
+  font-size: 13px;
 }

@@ -31,19 +31,34 @@ enum TipoDesignacion {
 }
 
 model Usuario {
-  id             Int      @id @default(autoincrement())
-  nombre         String
-  correo         String   @unique
-  contrasenaHash String
-  rol            Rol
-  activo         Boolean  @default(true)
-  creadoEn       DateTime @default(now())
-  actualizadoEn  DateTime @updatedAt
+  id                 Int       @id @default(autoincrement())
+  nombre             String
+  correo             String    @unique
+  contrasenaHash     String
+  rol                Rol
+  activo             Boolean   @default(true)
+  correoVerificadoEn DateTime?
+  creadoEn           DateTime  @default(now())
+  actualizadoEn      DateTime  @updatedAt
 
   publicaciones Publicacion[]
   designaciones Designacion[]
 
   recuperacionesContrasena RecuperacionContrasena[]
+  verificacionesCorreo     VerificacionCorreo[]
+}
+
+model VerificacionCorreo {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique
+  expiraEn  DateTime
+  usado     Boolean  @default(false)
+  creadoEn  DateTime @default(now())
+
+  usuarioId Int
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
 }
 
 model RecuperacionContrasena {

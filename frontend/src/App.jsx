@@ -8,6 +8,7 @@ import Login from "./pages/Login";
 import RecuperarContrasena from "./pages/RecuperarContrasena";
 
 import RestablecerContrasena from "./pages/RestablecerContrasena";
+import VerificarCorreo from "./pages/VerificarCorreo";
 
 import PanelDirector from "./pages/PanelDirector";
 import PanelArbitro from "./pages/PanelArbitro";
@@ -27,6 +28,7 @@ function App() {
           path="/restablecer-contrasena"
           element={<RestablecerContrasena />}
         />
+        <Route path="/verificar-correo" element={<VerificarCorreo />} />
 
         <Route
           path="/director"

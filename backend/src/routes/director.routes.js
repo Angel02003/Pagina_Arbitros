@@ -1,16 +1,32 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const prisma = require("../prisma");
-
 const {
   verificarToken,
   autorizarRoles,
 } = require("../middleware/auth.middleware");
 
 const router = express.Router();
+
+/*
+|--------------------------------------------------------------------------
+| CONFIGURACIÓN DEL CORREO
+|--------------------------------------------------------------------------
+*/
+
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+
+  auth: {
+    user: process.env.GMAIL_USER,
+    pass: process.env.APP_PASSWORD_GMAIL,
+  },
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -123,12 +139,177 @@ router.post(
           correo: true,
           rol: true,
           activo: true,
+          correoVerificadoEn: true,
           creadoEn: true,
         },
       });
 
+      /*
+|--------------------------------------------------------------------------
+| GENERAR TOKEN DE VERIFICACIÓN
+|--------------------------------------------------------------------------
+*/
+
+      const token = crypto.randomBytes(32).toString("hex");
+
+      const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+
+      /*
+|--------------------------------------------------------------------------
+| EL ENLACE DE VERIFICACIÓN DURARÁ 24 HORAS
+|--------------------------------------------------------------------------
+*/
+
+      const expiraEn = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+      /*
+|--------------------------------------------------------------------------
+| GUARDAR TOKEN EN LA BASE DE DATOS
+|--------------------------------------------------------------------------
+*/
+
+      const verificacion = await prisma.verificacionCorreo.create({
+        data: {
+          tokenHash,
+          expiraEn,
+          usuarioId: usuario.id,
+        },
+      });
+
+      /*
+|--------------------------------------------------------------------------
+| CREAR ENLACE DE VERIFICACIÓN
+|--------------------------------------------------------------------------
+*/
+
+      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+
+      const enlaceVerificacion = `${frontendUrl}/verificar-correo?token=${encodeURIComponent(token)}`;
+
+      /*
+|--------------------------------------------------------------------------
+| ENVIAR CORREO DE VERIFICACIÓN
+|--------------------------------------------------------------------------
+*/
+
+      try {
+        await transporter.sendMail({
+          from: `"Sistema de Árbitros" <${process.env.GMAIL_USER}>`,
+
+          to: usuario.correo,
+
+          subject: "Verifica tu correo electrónico",
+
+          html: `
+      <div
+        style="
+          max-width: 600px;
+          margin: 30px auto;
+          font-family: Arial, Helvetica, sans-serif;
+          color: #26354d;
+          line-height: 1.6;
+        "
+      >
+        <div
+          style="
+            border: 1px solid #d9e1e8;
+            border-radius: 12px;
+            padding: 30px;
+          "
+        >
+          <h2
+            style="
+              color: #0b3c5d;
+              margin-top: 0;
+            "
+          >
+            Verifica tu correo electrónico
+          </h2>
+
+          <p>
+            Hola <strong>${usuario.nombre}</strong>:
+          </p>
+
+          <p>
+            Se ha creado una cuenta para ti en el
+            Sistema de Árbitros.
+          </p>
+
+          <p>
+            Para confirmar que este correo te pertenece,
+            presiona el siguiente botón:
+          </p>
+
+          <div
+            style="
+              margin: 30px 0;
+              text-align: center;
+            "
+          >
+            <a
+              href="${enlaceVerificacion}"
+              style="
+                display: inline-block;
+                background: #e07a00;
+                color: white;
+                padding: 14px 24px;
+                border-radius: 8px;
+                text-decoration: none;
+                font-weight: bold;
+                font-size: 16px;
+              "
+            >
+              VERIFICAR CORREO
+            </a>
+          </div>
+
+          <p>
+            Este enlace estará disponible durante
+            <strong>24 horas</strong>.
+          </p>
+
+          <p
+            style="
+              color: #667386;
+              font-size: 14px;
+            "
+          >
+            Si no reconoces esta cuenta, puedes ignorar
+            este correo.
+          </p>
+        </div>
+      </div>
+    `,
+        });
+      } catch (errorCorreo) {
+        /*
+  |--------------------------------------------------------------------------
+  | SI FALLA EL ENVÍO, ELIMINAMOS EL USUARIO Y EL TOKEN
+  |--------------------------------------------------------------------------
+  */
+
+        await prisma.verificacionCorreo.delete({
+          where: {
+            id: verificacion.id,
+          },
+        });
+
+        await prisma.usuario.delete({
+          where: {
+            id: usuario.id,
+          },
+        });
+
+        console.error("Error al enviar correo de verificación:", errorCorreo);
+
+        return res.status(500).json({
+          mensaje:
+            "No se pudo enviar el correo de verificación. El usuario no fue creado.",
+        });
+      }
+
       return res.status(201).json({
-        mensaje: `Usuario ${rol} creado correctamente`,
+        mensaje: `Usuario ${rol} creado correctamente. Se envió un correo de verificación.`,
         usuario,
       });
     } catch (error) {
@@ -165,6 +346,7 @@ router.get(
           correo: true,
           rol: true,
           activo: true,
+          correoVerificadoEn: true,
           creadoEn: true,
         },
         orderBy: {
@@ -201,6 +383,9 @@ router.get(
         where: {
           rol: "ARBITRO",
           activo: true,
+          correoVerificadoEn: {
+            not: null,
+          },
         },
         select: {
           id: true,
@@ -237,6 +422,9 @@ router.get(
         where: {
           rol: "MESA",
           activo: true,
+          correoVerificadoEn: {
+            not: null,
+          },
         },
         select: {
           id: true,
@@ -1592,6 +1780,232 @@ router.get(
       });
     } catch (error) {
       console.error("Error al obtener pagos mensuales:", error);
+
+      return res.status(500).json({
+        mensaje: "Error interno del servidor",
+      });
+    }
+  },
+);
+
+/*
+|--------------------------------------------------------------------------
+| ESTADÍSTICAS MENSUALES DE DESIGNACIONES
+|--------------------------------------------------------------------------
+| Permite consultar cuántas designaciones tiene cada árbitro o mesa
+| durante un mes.
+|
+| Filtros:
+| ?mes=8&anio=2026
+| ?mes=8&anio=2026&campeonatoId=1
+|--------------------------------------------------------------------------
+*/
+router.get(
+  "/estadisticas-designaciones",
+  verificarToken,
+  autorizarRoles("DIRECTOR"),
+  async (req, res) => {
+    try {
+      const mes = Number(req.query.mes);
+      const anio = Number(req.query.anio);
+
+      const campeonatoId =
+        req.query.campeonatoId !== undefined && req.query.campeonatoId !== ""
+          ? Number(req.query.campeonatoId)
+          : null;
+
+      /*
+      |--------------------------------------------------------------------------
+      | VALIDAR MES
+      |--------------------------------------------------------------------------
+      */
+
+      if (!Number.isInteger(mes) || mes < 1 || mes > 12) {
+        return res.status(400).json({
+          mensaje: "El mes debe estar entre 1 y 12",
+        });
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | VALIDAR AÑO
+      |--------------------------------------------------------------------------
+      */
+
+      if (!Number.isInteger(anio) || anio < 2000) {
+        return res.status(400).json({
+          mensaje: "El año no es válido",
+        });
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | VALIDAR CAMPEONATO SI VIENE EN EL FILTRO
+      |--------------------------------------------------------------------------
+      */
+
+      let campeonatoSeleccionado = null;
+
+      if (campeonatoId !== null) {
+        if (!Number.isInteger(campeonatoId) || campeonatoId <= 0) {
+          return res.status(400).json({
+            mensaje: "El campeonato seleccionado no es válido",
+          });
+        }
+
+        campeonatoSeleccionado = await prisma.campeonato.findUnique({
+          where: {
+            id: campeonatoId,
+          },
+          select: {
+            id: true,
+            nombre: true,
+          },
+        });
+
+        if (!campeonatoSeleccionado) {
+          return res.status(404).json({
+            mensaje: "El campeonato seleccionado no existe",
+          });
+        }
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | RANGO DEL MES
+      |--------------------------------------------------------------------------
+      | La estadística se basa en la FECHA DEL PARTIDO.
+      |--------------------------------------------------------------------------
+      */
+
+      const fechaInicio = new Date(Date.UTC(anio, mes - 1, 1));
+      const fechaFin = new Date(Date.UTC(anio, mes, 1));
+
+      /*
+      |--------------------------------------------------------------------------
+      | OBTENER TODO EL PERSONAL ACTIVO
+      |--------------------------------------------------------------------------
+      | Se incluyen personas con 0 designaciones para que el Director pueda
+      | identificar fácilmente a quién le corresponde rotar.
+      |--------------------------------------------------------------------------
+      */
+
+      const usuarios = await prisma.usuario.findMany({
+        where: {
+          rol: {
+            in: ["ARBITRO", "MESA"],
+          },
+          activo: true,
+        },
+        select: {
+          id: true,
+          nombre: true,
+          rol: true,
+        },
+        orderBy: {
+          nombre: "asc",
+        },
+      });
+
+      /*
+      |--------------------------------------------------------------------------
+      | OBTENER DESIGNACIONES DEL MES
+      |--------------------------------------------------------------------------
+      | No es necesario que el partido esté FINALIZADO.
+      | Se excluyen partidos CANCELADOS.
+      |--------------------------------------------------------------------------
+      */
+
+      const designaciones = await prisma.designacion.findMany({
+        where: {
+          partido: {
+            fecha: {
+              gte: fechaInicio,
+              lt: fechaFin,
+            },
+
+            estado: {
+              not: "CANCELADO",
+            },
+
+            ...(campeonatoId !== null
+              ? {
+                  campeonatoId,
+                }
+              : {}),
+          },
+        },
+
+        select: {
+          id: true,
+          usuarioId: true,
+        },
+      });
+
+      /*
+      |--------------------------------------------------------------------------
+      | CONTAR DESIGNACIONES POR PERSONA
+      |--------------------------------------------------------------------------
+      */
+
+      const contadorPorUsuario = {};
+
+      for (const designacion of designaciones) {
+        contadorPorUsuario[designacion.usuarioId] =
+          (contadorPorUsuario[designacion.usuarioId] || 0) + 1;
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | ARMAR RESULTADO
+      |--------------------------------------------------------------------------
+      */
+
+      const estadisticas = usuarios
+        .map((usuario) => ({
+          usuarioId: usuario.id,
+          nombre: usuario.nombre,
+          rol: usuario.rol,
+          cantidad: contadorPorUsuario[usuario.id] || 0,
+        }))
+        .sort((usuarioA, usuarioB) => {
+          if (usuarioA.cantidad !== usuarioB.cantidad) {
+            return usuarioA.cantidad - usuarioB.cantidad;
+          }
+
+          return usuarioA.nombre.localeCompare(usuarioB.nombre, "es");
+        });
+
+      const nombresMeses = [
+        "Enero",
+        "Febrero",
+        "Marzo",
+        "Abril",
+        "Mayo",
+        "Junio",
+        "Julio",
+        "Agosto",
+        "Septiembre",
+        "Octubre",
+        "Noviembre",
+        "Diciembre",
+      ];
+
+      return res.json({
+        periodo: {
+          mes,
+          nombreMes: nombresMeses[mes - 1],
+          anio,
+        },
+
+        campeonato: campeonatoSeleccionado,
+
+        totalDesignaciones: designaciones.length,
+
+        estadisticas,
+      });
+    } catch (error) {
+      console.error("Error al obtener estadísticas de designaciones:", error);
 
       return res.status(500).json({
         mensaje: "Error interno del servidor",

@@ -116,20 +116,14 @@ function PanelArbitro() {
             <div>
               <label htmlFor="anio">Año</label>
 
-              <select
+              <input
                 id="anio"
+                type="number"
+                min="2020"
+                max="2040"
                 value={anio}
                 onChange={(event) => setAnio(Number(event.target.value))}
-              >
-                {Array.from(
-                  { length: 20 }, // aqui se majean los añios de la pagina
-                  (_, indice) => fechaActual.getFullYear() - 2 + indice,
-                ).map((anioDisponible) => (
-                  <option key={anioDisponible} value={anioDisponible}>
-                    {anioDisponible}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
         </section>

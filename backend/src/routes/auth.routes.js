@@ -58,6 +58,13 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    if (!usuario.correoVerificadoEn) {
+      return res.status(403).json({
+        mensaje:
+          "Debes verificar tu correo electrónico antes de iniciar sesión.",
+      });
+    }
+
     const contrasenaCorrecta = await bcrypt.compare(
       contrasena,
       usuario.contrasenaHash,
@@ -474,6 +481,93 @@ router.post("/restablecer-contrasena", async (req, res) => {
 
     return res.status(500).json({
       mensaje: "No se pudo cambiar la contraseña.",
+    });
+  }
+});
+
+/*
+|--------------------------------------------------------------------------
+| VERIFICAR CORREO ELECTRÓNICO
+|--------------------------------------------------------------------------
+*/
+
+router.post("/verificar-correo", async (req, res) => {
+  try {
+    const { token } = req.body;
+
+    if (!token) {
+      return res.status(400).json({
+        mensaje: "El token de verificación es obligatorio.",
+      });
+    }
+
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+
+    const verificacion = await prisma.verificacionCorreo.findUnique({
+      where: {
+        tokenHash,
+      },
+
+      include: {
+        usuario: true,
+      },
+    });
+
+    if (!verificacion) {
+      return res.status(400).json({
+        mensaje: "El enlace de verificación no es válido.",
+      });
+    }
+
+    if (verificacion.usado) {
+      return res.status(400).json({
+        mensaje: "Este enlace ya fue utilizado.",
+      });
+    }
+
+    if (verificacion.expiraEn < new Date()) {
+      return res.status(400).json({
+        mensaje: "Este enlace de verificación ha expirado.",
+      });
+    }
+
+    if (!verificacion.usuario.activo) {
+      return res.status(403).json({
+        mensaje: "La cuenta se encuentra desactivada.",
+      });
+    }
+
+    await prisma.$transaction([
+      prisma.usuario.update({
+        where: {
+          id: verificacion.usuarioId,
+        },
+
+        data: {
+          correoVerificadoEn: new Date(),
+        },
+      }),
+
+      prisma.verificacionCorreo.updateMany({
+        where: {
+          usuarioId: verificacion.usuarioId,
+          usado: false,
+        },
+
+        data: {
+          usado: true,
+        },
+      }),
+    ]);
+
+    return res.status(200).json({
+      mensaje: "Correo verificado correctamente.",
+    });
+  } catch (error) {
+    console.error("Error al verificar correo:", error);
+
+    return res.status(500).json({
+      mensaje: "No se pudo verificar el correo.",
     });
   }
 });
