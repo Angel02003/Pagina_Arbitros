@@ -1185,6 +1185,103 @@ router.delete(
     }
   },
 );
+
+/*
+|--------------------------------------------------------------------------
+| PROGRAMACIÓN ARBITRAL
+|--------------------------------------------------------------------------
+| Permite a DIRECTOR, ARBITRO y MESA visualizar la programación completa.
+*/
+router.get(
+  "/programacion-arbitral",
+  verificarToken,
+  autorizarRoles("DIRECTOR", "ARBITRO", "MESA"),
+  async (req, res) => {
+    try {
+      const partidos = await prisma.partido.findMany({
+        where: {
+          estado: {
+            not: "CANCELADO",
+          },
+        },
+
+        include: {
+          campeonato: {
+            select: {
+              id: true,
+              nombre: true,
+            },
+          },
+
+          designaciones: {
+            include: {
+              usuario: {
+                select: {
+                  id: true,
+                  nombre: true,
+                  rol: true,
+                },
+              },
+            },
+          },
+        },
+
+        orderBy: [
+          {
+            fecha: "asc",
+          },
+          {
+            hora: "asc",
+          },
+        ],
+      });
+
+      const programacion = partidos.map((partido) => {
+        const arbitros = partido.designaciones
+          .filter((designacion) => designacion.tipo === "ARBITRO")
+          .map((designacion) => ({
+            id: designacion.usuario.id,
+            nombre: designacion.usuario.nombre,
+          }));
+
+        const mesas = partido.designaciones
+          .filter((designacion) => designacion.tipo === "MESA")
+          .map((designacion) => ({
+            id: designacion.usuario.id,
+            nombre: designacion.usuario.nombre,
+          }));
+
+        return {
+          id: partido.id,
+          fecha: partido.fecha,
+          hora: partido.hora,
+          categoria: partido.categoria,
+          equipoLocal: partido.equipoLocal,
+          equipoVisita: partido.equipoVisita,
+          lugar: partido.lugar,
+          estado: partido.estado,
+
+          campeonato: partido.campeonato,
+
+          arbitros,
+          mesas,
+        };
+      });
+
+      return res.json({
+        cantidad: programacion.length,
+        programacion,
+      });
+    } catch (error) {
+      console.error("Error al obtener programación arbitral:", error);
+
+      return res.status(500).json({
+        mensaje: "Error interno del servidor",
+      });
+    }
+  },
+);
+
 /*
 |--------------------------------------------------------------------------
 | LISTAR DESIGNACIONES

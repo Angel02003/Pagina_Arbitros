@@ -142,7 +142,24 @@ function PanelDirector() {
   const [filtroDesignacionCampeonato, setFiltroDesignacionCampeonato] =
     useState("");
 
+  /*
+  |--------------------------------------------------------------------------
+  | ESTADOS DE PROGRAMACIÓN ARBITRAL
+  |--------------------------------------------------------------------------
+  */
+
+  const [programacionArbitral, setProgramacionArbitral] = useState([]);
+  const [cargandoProgramacion, setCargandoProgramacion] = useState(false);
+
   const fechaActual = new Date();
+
+  const [mesProgramacion, setMesProgramacion] = useState(
+    fechaActual.getMonth() + 1,
+  );
+  const [anioProgramacion, setAnioProgramacion] = useState(
+    fechaActual.getFullYear(),
+  );
+  const [fechaProgramacion, setFechaProgramacion] = useState("");
 
   /*
 |--------------------------------------------------------------------------
@@ -875,6 +892,87 @@ Observación: ${designacion.observacion || "Sin observaciones"}`;
 
   /*
   |--------------------------------------------------------------------------
+  | PROGRAMACIÓN ARBITRAL
+  |--------------------------------------------------------------------------
+  */
+
+  const cargarProgramacionArbitral = useCallback(async () => {
+    try {
+      setCargandoProgramacion(true);
+      limpiarMensaje();
+
+      const respuesta = await api.get("/director/programacion-arbitral");
+
+      setProgramacionArbitral(respuesta.data.programacion || []);
+    } catch (error) {
+      setTipoMensaje("error");
+      setMensaje(
+        error.response?.data?.mensaje ||
+          "No se pudo cargar la programación arbitral",
+      );
+
+      setProgramacionArbitral([]);
+    } finally {
+      setCargandoProgramacion(false);
+    }
+  }, []);
+
+  const manejarFechaProgramacion = (event) => {
+    const valor = event.target.value;
+
+    setFechaProgramacion(valor);
+
+    if (valor) {
+      const [anioSeleccionado, mesSeleccionado] = valor.split("-");
+
+      setAnioProgramacion(Number(anioSeleccionado));
+      setMesProgramacion(Number(mesSeleccionado));
+    }
+  };
+
+  const programacionFiltrada = programacionArbitral.filter((partido) => {
+    const fechaPartido = new Date(partido.fecha);
+
+    const coincideMes =
+      fechaPartido.getUTCMonth() + 1 === Number(mesProgramacion) &&
+      fechaPartido.getUTCFullYear() === Number(anioProgramacion);
+
+    if (!coincideMes) {
+      return false;
+    }
+
+    if (!fechaProgramacion) {
+      return true;
+    }
+
+    const fechaPartidoISO = fechaPartido.toISOString().slice(0, 10);
+
+    return fechaPartidoISO === fechaProgramacion;
+  });
+
+  const programacionPorFecha = programacionFiltrada.reduce(
+    (resultado, partido) => {
+      const fecha = new Date(partido.fecha).toLocaleDateString("es-CL", {
+        timeZone: "UTC",
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      });
+
+      if (!resultado[fecha]) {
+        resultado[fecha] = [];
+      }
+
+      resultado[fecha].push(partido);
+
+      return resultado;
+    },
+    {},
+  );
+
+  /*
+  |--------------------------------------------------------------------------
   | ESTADÍSTICAS DE DESIGNACIONES
   |--------------------------------------------------------------------------
   */
@@ -1346,6 +1444,11 @@ Observación: ${designacion.observacion || "Sin observaciones"}`;
       cargarMesas();
       cargarDesignaciones();
     }
+
+    if (seccion === "programacion") {
+      cargarProgramacionArbitral();
+    }
+
     if (seccion === "estadisticas") {
       cargarCampeonatos();
       cargarEstadisticasDesignaciones();
@@ -1365,6 +1468,7 @@ Observación: ${designacion.observacion || "Sin observaciones"}`;
     cargarArbitros,
     cargarMesas,
     cargarDesignaciones,
+    cargarProgramacionArbitral,
     cargarEstadisticasDesignaciones,
     cargarPagosMensuales,
     cargarPublicaciones,
@@ -1393,6 +1497,7 @@ Observación: ${designacion.observacion || "Sin observaciones"}`;
     campeonatos: "Gestión de campeonatos",
     partidos: "Gestión de partidos",
     designaciones: "Gestión de designaciones",
+    programacion: "Programación arbitral",
     estadisticas: "Estadísticas de designaciones",
     pagos: "Resumen mensual de pagos",
     publicaciones: "Noticias y publicaciones",
@@ -1451,6 +1556,14 @@ Observación: ${designacion.observacion || "Sin observaciones"}`;
             onClick={() => cambiarSeccion("designaciones")}
           >
             Designaciones
+          </button>
+
+          <button
+            type="button"
+            className={seccion === "programacion" ? "menu-director-activo" : ""}
+            onClick={() => cambiarSeccion("programacion")}
+          >
+            Programación arbitral
           </button>
 
           <button
@@ -2661,6 +2774,169 @@ Observación: ${designacion.observacion || "Sin observaciones"}`;
                   </table>
                 </div>
               </section>
+            </>
+          )}
+
+          {/* PROGRAMACIÓN ARBITRAL */}
+          {seccion === "programacion" && (
+            <>
+              <section className="director-tarjeta barra-filtros">
+                <div>
+                  <h3>Programación arbitral</h3>
+
+                  <p>
+                    Consulta la programación completa de árbitros y personal de
+                    mesa.
+                  </p>
+                </div>
+
+                <div className="filtros-fecha">
+                  <div>
+                    <label htmlFor="mesProgramacion">Mes</label>
+
+                    <select
+                      id="mesProgramacion"
+                      value={mesProgramacion}
+                      onChange={(event) => {
+                        setMesProgramacion(Number(event.target.value));
+                        setFechaProgramacion("");
+                      }}
+                    >
+                      {[
+                        "Enero",
+                        "Febrero",
+                        "Marzo",
+                        "Abril",
+                        "Mayo",
+                        "Junio",
+                        "Julio",
+                        "Agosto",
+                        "Septiembre",
+                        "Octubre",
+                        "Noviembre",
+                        "Diciembre",
+                      ].map((nombreMes, indice) => (
+                        <option key={nombreMes} value={indice + 1}>
+                          {nombreMes}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="anioProgramacion">Año</label>
+
+                    <input
+                      id="anioProgramacion"
+                      type="number"
+                      min="2020"
+                      max="2040"
+                      value={anioProgramacion}
+                      onChange={(event) => {
+                        setAnioProgramacion(Number(event.target.value));
+                        setFechaProgramacion("");
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="fechaProgramacion">Fecha exacta</label>
+
+                    <input
+                      id="fechaProgramacion"
+                      type="date"
+                      value={fechaProgramacion}
+                      onChange={manejarFechaProgramacion}
+                    />
+
+                    {fechaProgramacion && (
+                      <button
+                        className="boton-limpiar-fecha"
+                        type="button"
+                        onClick={() => setFechaProgramacion("")}
+                      >
+                        Limpiar
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {cargandoProgramacion ? (
+                <p>Cargando programación arbitral...</p>
+              ) : Object.keys(programacionPorFecha).length === 0 ? (
+                <div className="tabla-vacia programacion-vacia">
+                  {fechaProgramacion
+                    ? "No existen partidos programados para la fecha seleccionada."
+                    : "No existen partidos programados para el mes seleccionado."}
+                </div>
+              ) : (
+                Object.entries(programacionPorFecha).map(
+                  ([fecha, partidosFecha]) => (
+                    <section className="programacion-dia" key={fecha}>
+                      <div className="programacion-fecha">
+                        <h2>{fecha}</h2>
+                      </div>
+
+                      <div className="contenedor-tabla">
+                        <table className="tabla-datos tabla-programacion">
+                          <thead>
+                            <tr>
+                              <th>Horario</th>
+                              <th>Categoría</th>
+                              <th>Competencia</th>
+                              <th>Equipo local</th>
+                              <th>Equipo visita</th>
+                              <th>Árbitro 1</th>
+                              <th>Árbitro 2</th>
+                              <th>Mesa 1</th>
+                              <th>Mesa 2</th>
+                            </tr>
+                          </thead>
+
+                          <tbody>
+                            {partidosFecha.map((partido) => (
+                              <tr key={partido.id}>
+                                <td>
+                                  <strong>{partido.hora || "-"}</strong>
+                                </td>
+
+                                <td>{partido.categoria || "Sin categoría"}</td>
+
+                                <td>
+                                  {partido.campeonato?.nombre ||
+                                    "Sin campeonato"}
+                                </td>
+
+                                <td>{partido.equipoLocal}</td>
+                                <td>{partido.equipoVisita}</td>
+
+                                <td>
+                                  {partido.arbitros?.[0]?.nombre ||
+                                    "Sin designar"}
+                                </td>
+
+                                <td>
+                                  {partido.arbitros?.[1]?.nombre ||
+                                    "Sin designar"}
+                                </td>
+
+                                <td>
+                                  {partido.mesas?.[0]?.nombre || "Sin designar"}
+                                </td>
+
+                                <td>
+                                  {partido.mesas?.[1]?.nombre || "Sin designar"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  ),
+                )
+              )}
             </>
           )}
 

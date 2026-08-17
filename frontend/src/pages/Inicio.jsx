@@ -42,18 +42,66 @@ function Inicio() {
       </header>
 
       <main className="contenido">
-        <section className="portada">
-          <span className="etiqueta">Información oficial</span>
+        <section className="inicio-hero">
+          <div className="inicio-hero-contenido">
+            <span className="etiqueta">Información oficial</span>
 
-          <h2>Noticias y publicaciones arbitrales</h2>
+            <h2>Gestión y comunicación arbitral</h2>
 
-          <p>
-            En esta página se publicarán noticias, comunicados, capacitaciones y
-            avisos relacionados con árbitros y campeonatos.
-          </p>
+            <p>
+              Información oficial, noticias, capacitaciones, campeonatos y
+              avisos para árbitros y personal de mesa.
+            </p>
+
+            <a className="boton boton-hero" href="#publicaciones">
+              Ver publicaciones
+            </a>
+          </div>
+
+          <div className="inicio-hero-visual">
+            <div className="inicio-hero-icono">🏀</div>
+
+            <p>Organización, comunicación y gestión para el cuerpo arbitral.</p>
+          </div>
         </section>
 
-        <section>
+        <section className="inicio-servicios">
+          <div className="inicio-servicio">
+            <div className="inicio-servicio-icono">📰</div>
+
+            <div>
+              <h3>Noticias</h3>
+              <p>
+                Comunicados, novedades e información oficial del cuerpo
+                arbitral.
+              </p>
+            </div>
+          </div>
+
+          <div className="inicio-servicio">
+            <div className="inicio-servicio-icono">🎓</div>
+
+            <div>
+              <h3>Capacitaciones</h3>
+              <p>
+                Cursos, reuniones, charlas y actividades de formación arbitral.
+              </p>
+            </div>
+          </div>
+
+          <div className="inicio-servicio">
+            <div className="inicio-servicio-icono">🏆</div>
+
+            <div>
+              <h3>Campeonatos</h3>
+              <p>
+                Información relacionada con competencias, partidos y
+                actividades.
+              </p>
+            </div>
+          </div>
+        </section>
+        <section id="publicaciones">
           <h2>Últimas publicaciones</h2>
 
           {cargando ? (
@@ -88,6 +136,12 @@ function Inicio() {
                     <small>
                       Publicado por {publicacion.autor?.nombre || "Director"}
                     </small>
+
+                    <div className="acciones-publicacion">
+                      <button className="boton boton-publicacion" type="button">
+                        Leer más
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
